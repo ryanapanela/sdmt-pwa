@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SDMT">
+<meta name="theme-color" content="#FAFAF8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>SDMT</title>
+<style>
+  :root{
+    --bg:#FAFAF8;
+    --ink:#1A1A1A;
+    --muted:#6B6B66;
+    --line:#D7D7D2;
+    --cell:#FFFFFF;
+    --target:#E03131;
+    --ok:#2F9E44;
+    --bad:#E03131;
+    --soft:#F0F0EC;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation;}
+  html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);}
+  body{position:fixed;inset:0;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+
+  .screen{display:none;height:100dvh;height:100vh;}
+  .screen.active{display:flex;}
+
+  /* ---------- Setup ---------- */
+  #setup{flex-direction:column;align-items:center;justify-content:center;overflow:auto;padding:24px;}
+  .card{width:min(560px,100%);}
+  h1{font-size:clamp(26px,5vmin,38px);font-weight:650;letter-spacing:-0.02em;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:15px;margin:0 0 22px;line-height:1.5;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:13px;font-weight:600;color:var(--muted);
+    text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;}
+  .field input[type=text],.field input[type=number]{
+    width:100%;font-size:17px;padding:13px 14px;border:1px solid var(--line);
+    border-radius:10px;background:var(--cell);color:var(--ink);-webkit-user-select:text;user-select:text;}
+  .field input:focus{outline:none;border-color:var(--ink);}
+  .row2{display:flex;gap:14px;}
+  .row2 .field{flex:1;}
+  .check{display:flex;align-items:center;gap:10px;padding:11px 0;font-size:16px;cursor:pointer;}
+  .check input{width:22px;height:22px;}
+  .btn{display:block;width:100%;border:none;border-radius:12px;background:var(--ink);
+    color:#fff;font-size:18px;font-weight:600;padding:16px;cursor:pointer;margin-top:10px;}
+  .btn.secondary{background:var(--cell);color:var(--ink);border:1px solid var(--line);}
+  .note{font-size:13px;color:var(--muted);line-height:1.5;margin-top:16px;
+    background:var(--soft);padding:12px 14px;border-radius:10px;}
+
+  /* ---------- Test ---------- */
+  #test{flex-direction:column;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;
+    padding:10px 16px 4px;}
+  .timer{font-variant-numeric:tabular-nums;font-size:clamp(22px,4vmin,30px);font-weight:650;}
+  .pbadge{font-size:12px;font-weight:700;letter-spacing:0.08em;color:var(--target);
+    text-transform:uppercase;}
+  .quit{font-size:13px;color:var(--muted);background:none;border:none;padding:6px 8px;cursor:pointer;}
+
+  .keywrap{padding:2px 12px 12px;border-bottom:1px solid var(--line);}
+  .keylabel{font-size:11px;font-weight:700;letter-spacing:0.1em;color:var(--muted);
+    text-transform:uppercase;text-align:center;margin:0 0 6px;}
+  .keyrow{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;max-width:760px;margin:0 auto;}
+  .keycell{border:1px solid var(--line);border-radius:10px;background:var(--cell);
+    text-align:center;padding:6px 2px;}
+  .keycell .sym{font-size:clamp(22px,4.6vmin,40px);line-height:1.05;}
+  .keycell .dig{font-size:clamp(15px,2.6vmin,22px);font-weight:700;color:var(--muted);
+    border-top:1px solid var(--line);margin-top:4px;padding-top:3px;}
+
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:8px 12px;}
+  .targets{position:relative;display:grid;grid-template-columns:repeat(9,1fr);
+    gap:10px;width:100%;max-width:820px;}
+  .tcell{text-align:center;}
+  .tcell .sym{font-size:clamp(30px,8vmin,64px);line-height:1;padding:6px 0;}
+  .tcell .ans{height:clamp(30px,6vmin,46px);display:flex;align-items:center;justify-content:center;
+    font-size:clamp(22px,5vmin,38px);font-weight:700;border-top:2px solid var(--line);
+    margin-top:6px;color:var(--ink);}
+  .tcell .ans.ok{color:var(--ok);}
+  .tcell .ans.bad{color:var(--bad);}
+  .highlight{position:absolute;border:4px solid var(--target);border-radius:14px;
+    pointer-events:none;top:0;left:0;width:0;height:0;
+    transition:left .12s ease, width .12s ease;}
+
+  .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:10px;
+    padding:12px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);
+    max-width:900px;margin:0 auto;width:100%;}
+  .key{border:1px solid var(--line);border-radius:14px;background:var(--cell);
+    font-size:clamp(24px,5vmin,42px);font-weight:600;color:var(--ink);
+    min-height:clamp(64px,13vh,108px);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .key:active{background:var(--soft);transform:scale(0.97);}
+
+  /* countdown */
+  #count{position:fixed;inset:0;background:var(--bg);display:none;
+    align-items:center;justify-content:center;z-index:50;}
+  #count.active{display:flex;}
+  #count span{font-size:clamp(80px,22vmin,180px);font-weight:700;}
+
+  /* ---------- Results ---------- */
+  #results{flex-direction:column;align-items:center;justify-content:flex-start;
+    overflow:auto;padding:28px 20px;}
+  .rcard{width:min(640px,100%);}
+  .score{display:flex;gap:14px;margin:18px 0 8px;flex-wrap:wrap;}
+  .stat{flex:1;min-width:120px;background:var(--cell);border:1px solid var(--line);
+    border-radius:12px;padding:14px;text-align:center;}
+  .stat .n{font-size:clamp(28px,6vmin,40px);font-weight:700;font-variant-numeric:tabular-nums;}
+  .stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px;}
+  textarea{width:100%;height:140px;font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:12px;border:1px solid var(--line);border-radius:10px;padding:10px;
+    -webkit-user-select:text;user-select:text;background:var(--cell);color:var(--ink);margin-top:10px;}
+  .actions{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap;}
+  .actions .btn{flex:1;min-width:140px;margin-top:0;}
+</style>
+</head>
+<body>
+
+<!-- ================= SETUP ================= -->
+<section id="setup" class="screen active">
+  <div class="card">
+    <h1>Symbol Digit Modalities Test</h1>
+    <p class="sub">Match each symbol in the middle row to its digit using the key at the top.
+      Tap the number for the boxed symbol; the red box moves to the next one. Work as fast and
+      accurately as you can.</p>
+
+    <div class="field">
+      <label for="pid">Participant ID</label>
+      <input type="text" id="pid" placeholder="e.g. P001" autocomplete="off">
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label for="dur">Duration (seconds)</label>
+        <input type="number" id="dur" value="90" min="5" max="600">
+      </div>
+      <div class="field">
+        <label for="cond">Condition / notes</label>
+        <input type="text" id="cond" placeholder="optional" autocomplete="off">
+      </div>
+    </div>
+
+    <label class="check"><input type="checkbox" id="practice"> Practice mode (shows correct / incorrect feedback)</label>
+    <label class="check"><input type="checkbox" id="randkey"> Randomize the symbol–digit key for this participant</label>
+
+    <button class="btn" id="startBtn">Start test</button>
+
+    <p class="note">Best run in <strong>landscape</strong> on the iPad. In Safari, tap Share →
+      “Add to Home Screen” to launch it full-screen without the address bar. All data stays on the
+      device; you download a CSV at the end.</p>
+  </div>
+</section>
+
+<!-- ================= COUNTDOWN ================= -->
+<div id="count"><span id="countNum">3</span></div>
+
+<!-- ================= TEST ================= -->
+<section id="test" class="screen">
+  <div class="topbar">
+    <div class="timer" id="timer">90.0</div>
+    <div class="pbadge" id="pbadge" style="visibility:hidden">Practice</div>
+    <button class="quit" id="quitBtn">End</button>
+  </div>
+
+  <div class="keywrap">
+    <p class="keylabel">Key</p>
+    <div class="keyrow" id="keyrow"></div>
+  </div>
+
+  <div class="stage">
+    <div class="targets" id="targets">
+      <div class="highlight" id="highlight"></div>
+    </div>
+  </div>
+
+  <div class="pad" id="pad"></div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section id="results" class="screen">
+  <div class="rcard">
+    <h1>Done</h1>
+    <p class="sub" id="resSub"></p>
+    <div class="score">
+      <div class="stat"><div class="n" id="sCorrect">0</div><div class="l">Correct</div></div>
+      <div class="stat"><div class="n" id="sAttempt">0</div><div class="l">Attempted</div></div>
+      <div class="stat"><div class="n" id="sAcc">0%</div><div class="l">Accuracy</div></div>
+      <div class="stat"><div class="n" id="sRt">0</div><div class="l">Mean RT (ms)</div></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="dlBtn">Download CSV</button>
+      <button class="btn secondary" id="copyBtn">Copy data</button>
+    </div>
+    <p class="sub" style="margin:16px 0 4px;font-size:13px;">Raw data (also copyable if the download is blocked):</p>
+    <textarea id="csvBox" readonly></textarea>
+    <button class="btn secondary" id="againBtn" style="margin-top:14px;">New participant</button>
+  </div>
+</section>
+
+<script>
+"use strict";
+
+/* ============================================================
+   SYMBOLS — edit this list to change the 9 symbols.
+   Index 0 maps to digit 1, index 1 to digit 2, etc.
+   These are monochrome Unicode glyphs (not emoji) for
+   consistent rendering on iPad Safari.
+   ============================================================ */
+const SYMBOLS = ['\u2295','\u25D0','\u2605','\u22BF','\u22C8','\u229E','\u25C7','\u223F','\u22D4'];
+// ⊕ ◐ ★ ⊿ ⋈ ⊞ ◇ ∿ ⋔
+
+const $ = id => document.getElementById(id);
+
+const state = {
+  pid:'', cond:'', durationS:90, practice:false, randomizeKey:false,
+  keyOrder:[],            // keyOrder[d-1] = symbol shown in key for digit d
+  rowCorrect:[],          // correct digit (1-9) for each of the 9 current targets
+  rowResp:[],             // response given, or null
+  pos:0, row:0, itemIndex:0,
+  running:false, startedAt:0, itemStartedAt:0, timerId:null,
+  log:[]
+};
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function shuffle(a){
+  const x=a.slice();
+  for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];}
+  return x;
+}
+
+/* ---------- Build the fixed UI pieces ---------- */
+function buildKey(){
+  const k=$('keyrow'); k.innerHTML='';
+  for(let d=1; d<=9; d++){
+    const c=document.createElement('div'); c.className='keycell';
+    c.innerHTML='<div class="sym">'+state.keyOrder[d-1]+'</div><div class="dig">'+d+'</div>';
+    k.appendChild(c);
+  }
+}
+
+function buildPad(){
+  const p=$('pad'); p.innerHTML='';
+  for(let d=1; d<=9; d++){
+    const b=document.createElement('button'); b.className='key'; b.textContent=d;
+    b.dataset.d=d;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();respond(d);});
+    p.appendChild(b);
+  }
+}
+
+/* ---------- Targets / rows ---------- */
+function newRow(snap){
+  state.rowCorrect=[]; state.rowResp=[];
+  for(let i=0;i<9;i++){state.rowCorrect.push(1+Math.floor(Math.random()*9)); state.rowResp.push(null);}
+  state.pos=0; state.row++;
+  renderTargets();
+  positionHighlight(snap);
+}
+
+function renderTargets(){
+  const t=$('targets');
+  // remove old cells but keep the highlight element
+  Array.from(t.querySelectorAll('.tcell')).forEach(n=>n.remove());
+  for(let i=0;i<9;i++){
+    const d=state.rowCorrect[i];
+    const cell=document.createElement('div'); cell.className='tcell';
+    const resp=state.rowResp[i];
+    let ansCls='', ansTxt='';
+    if(resp!==null){
+      ansTxt=resp;
+      if(state.practice) ansCls = (resp===d)?'ok':'bad';
+    }
+    cell.innerHTML='<div class="sym">'+state.keyOrder[d-1]+'</div>'+
+                   '<div class="ans '+ansCls+'">'+ansTxt+'</div>';
+    t.appendChild(cell);
+  }
+}
+
+function positionHighlight(snap){
+  const h=$('highlight');
+  const cells=$('targets').querySelectorAll('.tcell');
+  const cell=cells[state.pos];
+  if(!cell) return;
+  if(snap) h.style.transition='none';
+  const pad=8;
+  h.style.left=(cell.offsetLeft-pad)+'px';
+  h.style.top=(cell.offsetTop-pad)+'px';
+  h.style.width=(cell.offsetWidth+pad*2)+'px';
+  h.style.height=(cell.offsetHeight+pad*2)+'px';
+  if(snap){ void h.offsetWidth; h.style.transition=''; }
+}
+
+/* ---------- Core response handling ---------- */
+function respond(d){
+  if(!state.running) return;
+  const now=performance.now();
+  const correctDigit=state.rowCorrect[state.pos];
+  const isCorrect = d===correctDigit;
+  state.rowResp[state.pos]=d;
+
+  state.log.push({
+    item_index: state.itemIndex+1,
+    row_number: state.row,
+    position_in_row: state.pos+1,
+    symbol: state.keyOrder[correctDigit-1],
+    correct_digit: correctDigit,
+    response_digit: d,
+    is_correct: isCorrect?1:0,
+    rt_ms: Math.round(now-state.itemStartedAt),
+    time_from_start_ms: Math.round(now-state.startedAt)
+  });
+
+  // update just the answered cell
+  const cell=$('targets').querySelectorAll('.tcell')[state.pos];
+  if(cell){
+    const ans=cell.querySelector('.ans');
+    ans.textContent=d;
+    if(state.practice) ans.className='ans '+(isCorrect?'ok':'bad');
+  }
+
+  state.itemIndex++;
+  state.pos++;
+  if(state.pos>=9){
+    newRow(true);            // fresh set of 9, snap red box back to the left
+  }else{
+    positionHighlight(false); // slide red box to next target
+  }
+  state.itemStartedAt=performance.now();
+}
+
+/* ---------- Timer ---------- */
+function tick(){
+  const remain=state.durationS - (performance.now()-state.startedAt)/1000;
+  if(remain<=0){ $('timer').textContent='0.0'; endTest(); return; }
+  $('timer').textContent=remain.toFixed(1);
+}
+
+/* ---------- Flow ---------- */
+function startTest(){
+  state.pid=$('pid').value.trim()||'anonymous';
+  state.cond=$('cond').value.trim();
+  state.durationS=Math.max(5,Math.min(600,parseInt($('dur').value,10)||90));
+  state.practice=$('practice').checked;
+  state.randomizeKey=$('randkey').checked;
+  state.keyOrder = state.randomizeKey ? shuffle(SYMBOLS) : SYMBOLS.slice();
+  state.log=[]; state.itemIndex=0; state.row=0;
+
+  buildKey(); buildPad();
+  $('pbadge').style.visibility = state.practice ? 'visible':'hidden';
+  $('timer').textContent=state.durationS.toFixed(1);
+
+  showScreen('test');
+  newRow(true);
+
+  // 3-2-1 countdown for a standardized start
+  let c=3;
+  $('countNum').textContent=c;
+  $('count').classList.add('active');
+  const cd=setInterval(()=>{
+    c--;
+    if(c>0){ $('countNum').textContent=c; }
+    else{
+      clearInterval(cd);
+      $('count').classList.remove('active');
+      beginTiming();
+    }
+  },700);
+}
+
+function beginTiming(){
+  state.running=true;
+  state.startedAt=performance.now();
+  state.itemStartedAt=state.startedAt;
+  positionHighlight(true);
+  state.timerId=setInterval(tick,100);
+}
+
+function endTest(){
+  state.running=false;
+  if(state.timerId) clearInterval(state.timerId);
+  showResults();
+}
+
+/* ---------- Results & data ---------- */
+function buildCSV(){
+  const iso=new Date().toISOString();
+  const mode=state.practice?'practice':'test';
+  const lines=state.log.map(r=>{
+    return [
+      csv(state.pid), csv(iso), mode, state.durationS, state.randomizeKey?1:0,
+      r.item_index, r.row_number, r.position_in_row, csv(r.symbol),
+      r.correct_digit, r.response_digit, r.is_correct, r.rt_ms, r.time_from_start_ms
+    ].join(',');
+  });
+  // header includes condition column
+  const header=['participant_id','session_iso','mode','duration_s','randomized_key',
+                'item_index','row_number','position_in_row','symbol','correct_digit',
+                'response_digit','is_correct','rt_ms','time_from_start_ms'].join(',');
+  // prepend a condition note line as a comment-free extra column? keep it simple: add condition into a leading comment row
+  const note = state.cond ? ('# condition: '+state.cond.replace(/[\r\n,]/g,' ')+'\n') : '';
+  return note + header + '\n' + lines.join('\n');
+}
+function csv(v){ v=String(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+
+function showResults(){
+  const total=state.log.length;
+  const correct=state.log.reduce((a,r)=>a+r.is_correct,0);
+  const acc= total? Math.round(100*correct/total):0;
+  const rts=state.log.filter(r=>r.is_correct).map(r=>r.rt_ms);
+  const meanRt= rts.length? Math.round(rts.reduce((a,b)=>a+b,0)/rts.length):0;
+
+  $('sCorrect').textContent=correct;
+  $('sAttempt').textContent=total;
+  $('sAcc').textContent=acc+'%';
+  $('sRt').textContent=meanRt;
+  $('resSub').textContent=(state.practice?'Practice — ':'')+'Participant '+state.pid+
+    ' · '+state.durationS+'s · '+state.row+' rows shown.';
+  $('csvBox').value=buildCSV();
+  showScreen('results');
+}
+
+function download(){
+  const data='\uFEFF'+buildCSV();
+  const blob=new Blob([data],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const safe=state.pid.replace(/[^a-z0-9_-]/gi,'_');
+  a.href=url; a.download='sdmt_'+safe+'_'+Date.now()+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+/* ---------- Wire up ---------- */
+$('startBtn').addEventListener('click',startTest);
+$('quitBtn').addEventListener('click',endTest);
+$('dlBtn').addEventListener('click',download);
+$('copyBtn').addEventListener('click',()=>{
+  const box=$('csvBox'); box.select(); box.setSelectionRange(0,999999);
+  try{ navigator.clipboard.writeText(box.value); }catch(e){ document.execCommand('copy'); }
+  $('copyBtn').textContent='Copied'; setTimeout(()=>$('copyBtn').textContent='Copy data',1200);
+});
+$('againBtn').addEventListener('click',()=>{ showScreen('setup'); });
+
+window.addEventListener('resize',()=>{ if(state.running) positionHighlight(true); });
+
+// Register the service worker so the test installs to the home screen and runs offline.
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+// block long-press context menu / accidental selection during the test
+document.addEventListener('contextmenu',e=>{ if($('test').classList.contains('active')) e.preventDefault(); });
+</script>
+</body>
+</html>
